@@ -1,0 +1,512 @@
+<div class="wrap">
+  <div class="top">
+    <div>
+      <div>Score: <span id="score">0</span></div>
+      <div>Best: <span id="best">0</span></div>
+      <div>Level: <span id="level">1</span></div>
+      <div>HP: <span id="hp">❤️❤️❤️</span></div>
+    </div>
+    <button id="start">start</button>
+  </div>
+
+  <div id="bossBar"><div id="bossFill"></div></div>
+
+  <div class="arena" id="arena"></div>
+
+  <div id="popup"></div>
+  <div id="levelPopup"></div>
+
+  <div class="bottom">
+    <button id="left" class="moveBtn">◀</button>
+    <button id="right" class="moveBtn">▶</button>
+  </div>
+</div>
+
+<style>
+body{
+margin:0;
+font-family:Arial;
+background:#05050a;
+color:#fff;
+display:flex;
+justify-content:center;
+padding:20px;
+}
+
+.wrap{width:420px}
+
+.top{
+display:flex;
+justify-content:space-between;
+margin-bottom:10px;
+}
+
+button{
+background:#222;
+color:#fff;
+border:1px solid #444;
+padding:8px;
+border-radius:8px;
+}
+
+.bottom{
+display:flex;
+justify-content:space-between;
+gap:10px;
+margin-top:12px;
+}
+
+.moveBtn{
+flex:1;
+padding:14px;
+font-size:22px;
+border-radius:14px;
+background:linear-gradient(145deg,#222,#111);
+}
+
+#bossBar{
+position:fixed;
+top:0;
+left:0;
+width:100%;
+height:8px;
+background:rgba(0,0,0,0.6);
+display:none;
+}
+
+#bossFill{
+height:100%;
+width:100%;
+background:red;
+transition:0.2s;
+}
+
+.arena{
+position:relative;
+height:520px;
+background:radial-gradient(circle,#1b1b3a,#07070f);
+overflow:hidden;
+border-radius:12px;
+}
+
+/* 👤 PLAYER UPGRADED */
+.player{
+position:absolute;
+bottom:20px;
+width:44px;
+height:44px;
+transform:translateX(-50%);
+border-radius:14px;
+
+background:radial-gradient(circle at 30% 30%, #b18cff, #6a3dff 60%, #2b0a6b);
+box-shadow:0 0 20px rgba(138,92,255,0.5);
+
+animation:bob 1.2s infinite ease-in-out;
+}
+
+@keyframes bob{
+0%{transform:translateX(-50%) translateY(0px)}
+50%{transform:translateX(-50%) translateY(-2px)}
+100%{transform:translateX(-50%) translateY(0px)}
+}
+
+.enemy{
+position:absolute;
+top:-30px;
+border-radius:6px;
+}
+
+.enemy.normal{
+width:26px;
+height:26px;
+background:#ff2b2b;
+}
+
+.enemy.fast{
+width:18px;
+height:18px;
+background:#ff4d4d;
+}
+
+.power{
+position:absolute;
+width:18px;
+height:18px;
+background:#00ff88;
+border-radius:50%;
+}
+
+#popup,#levelPopup{
+position:absolute;
+top:50%;
+left:50%;
+transform:translate(-50%,-50%);
+background:rgba(0,0,0,0.85);
+padding:12px;
+border-radius:10px;
+display:none;
+}
+
+#levelPopup{
+border:1px solid #ff0000;
+box-shadow:0 0 25px red;
+z-index:999;
+}
+</style>
+
+<script>
+let arena=document.getElementById("arena");
+let scoreEl=document.getElementById("score");
+let bestEl=document.getElementById("best");
+let levelEl=document.getElementById("level");
+let hpEl=document.getElementById("hp");
+
+let bossBar=document.getElementById("bossBar");
+let bossFill=document.getElementById("bossFill");
+let popup=document.getElementById("popup");
+let levelPopup=document.getElementById("levelPopup");
+
+let score=0;
+let best=localStorage.getItem("best")||0;
+let level=1;
+
+let hp=3;
+let player;
+let pos=180;
+
+let keys={left:false,right:false};
+
+let speed=5;
+let running=false;
+
+let bossActive=false;
+let bossHP=0;
+let bossMaxHP=0;
+
+let nextBoss=30;
+
+let shield=false;
+
+/* popup */
+function showPopup(t){
+popup.innerText=t;
+popup.style.display="block";
+setTimeout(()=>popup.style.display="none",1200);
+}
+
+/* level popup */
+function showLevelPopup(){
+levelPopup.innerText=`Level ${level} - Speed Increased ⚡`;
+levelPopup.style.display="block";
+setTimeout(()=>levelPopup.style.display="none",1500);
+}
+
+/* HP */
+function updateHP(){
+hpEl.textContent="❤️".repeat(hp);
+}
+
+/* start */
+function start(){
+
+arena.innerHTML="";
+score=0;
+level=1;
+speed=5;
+hp=3;
+running=true;
+
+bossActive=false;
+nextBoss=30;
+shield=false;
+
+bossBar.style.display="none";
+
+updateHP();
+update();
+
+player=document.createElement("div");
+player.className="player";
+player.style.left=pos+"px";
+
+/* 👁 face */
+let eye1=document.createElement("div");
+let eye2=document.createElement("div");
+let mouth=document.createElement("div");
+
+[eye1,eye2].forEach(e=>{
+e.style.position="absolute";
+e.style.width="6px";
+e.style.height="6px";
+e.style.background="white";
+e.style.borderRadius="50%";
+e.style.top="12px";
+});
+
+eye1.style.left="10px";
+eye2.style.right="10px";
+
+mouth.style.position="absolute";
+mouth.style.width="18px";
+mouth.style.height="4px";
+mouth.style.background="rgba(0,0,0,0.6)";
+mouth.style.borderRadius="10px";
+mouth.style.bottom="8px";
+mouth.style.left="50%";
+mouth.style.transform="translateX(-50%)";
+
+player.appendChild(eye1);
+player.appendChild(eye2);
+player.appendChild(mouth);
+
+arena.appendChild(player);
+
+move();
+
+setInterval(spawnEnemy,700);
+setInterval(spawnPower,6500);
+}
+
+/* update */
+function update(){
+scoreEl.textContent=score;
+levelEl.textContent=level;
+
+if(score>best){
+best=score;
+localStorage.setItem("best",best);
+bestEl.textContent=best;
+}
+
+if(score>=nextBoss && !bossActive){
+spawnBoss();
+nextBoss+=30;
+}
+}
+
+/* move */
+function move(){
+if(!running)return;
+
+if(keys.left)pos-=6;
+if(keys.right)pos+=6;
+
+pos=Math.max(0,Math.min(380,pos));
+player.style.left=pos+"px";
+
+requestAnimationFrame(move);
+}
+
+/* hitbox */
+function hit(a,b){
+return(
+a.left < b.right-8 &&
+a.right > b.left+8 &&
+a.top < b.bottom-8 &&
+a.bottom > b.top+8
+);
+}
+
+/* enemies */
+function spawnEnemy(){
+if(!running||bossActive)return;
+
+let e=document.createElement("div");
+
+let type=Math.random()<0.25?"fast":"normal";
+
+e.className="enemy "+type;
+e.style.left=Math.random()*380+"px";
+arena.appendChild(e);
+
+let y=-30;
+let sp=speed+(type==="fast"?3:2);
+
+let f=setInterval(()=>{
+
+if(!running||bossActive){e.remove();clearInterval(f);return;}
+
+y+=sp;
+e.style.top=y+"px";
+
+let pr=player.getBoundingClientRect();
+let er=e.getBoundingClientRect();
+
+if(hit(pr,er)){
+if(shield){
+shield=false;
+showPopup("Shield Broken");
+e.remove();
+clearInterval(f);
+return;
+}
+
+hp--;
+updateHP();
+e.remove();
+clearInterval(f);
+
+if(hp<=0) running=false;
+}
+
+if(y>540){
+e.remove();
+clearInterval(f);
+score++;
+update();
+}
+
+},16);
+}
+
+/* power */
+function spawnPower(){
+if(!running||bossActive)return;
+
+let p=document.createElement("div");
+p.className="power";
+p.style.left=Math.random()*380+"px";
+arena.appendChild(p);
+
+let y=-20;
+
+let f=setInterval(()=>{
+
+if(!running||bossActive){p.remove();clearInterval(f);return;}
+
+y+=speed+1;
+p.style.top=y+"px";
+
+let pr=player.getBoundingClientRect();
+let pw=p.getBoundingClientRect();
+
+if(hit(pr,pw)){
+shield=true;
+showPopup("Shield");
+p.remove();
+clearInterval(f);
+}
+
+if(y>540){
+p.remove();
+clearInterval(f);
+}
+
+},16);
+}
+
+/* 👹 boss */
+function spawnBoss(){
+bossActive=true;
+
+bossBar.style.display="block";
+bossFill.style.width="100%";
+
+let boss=document.createElement("div");
+boss.style.position="absolute";
+boss.style.top="10px";
+boss.style.left="140px";
+boss.style.width="170px";
+boss.style.height="100px";
+boss.style.background="radial-gradient(circle,#ff0000,#1a0000)";
+boss.style.borderRadius="18px";
+boss.style.boxShadow="0 0 30px red";
+arena.appendChild(boss);
+
+bossMaxHP=15+level*5;
+bossHP=bossMaxHP;
+
+let bx=140;
+let phase=1;
+
+function flash(){
+document.body.style.background="#2b0000";
+setTimeout(()=>document.body.style.background="#05050a",120);
+}
+
+let attack=setInterval(()=>{
+
+if(!running){clearInterval(attack);return;}
+
+if(bossHP<=bossMaxHP/2 && phase===1){
+phase=2;
+flash();
+showPopup("Boss Rage!");
+}
+
+bx+=(phase===1?15:25)*(Math.random()>0.5?1:-1);
+bx=Math.max(0,Math.min(300,bx));
+boss.style.left=bx+"px";
+
+let b=document.createElement("div");
+b.style.position="absolute";
+b.style.width="18px";
+b.style.height="18px";
+b.style.borderRadius="50%";
+b.style.background=phase===1?"yellow":"orange";
+b.style.left=bx+"px";
+b.style.top="80px";
+arena.appendChild(b);
+
+let y=80;
+
+let f=setInterval(()=>{
+
+if(!running){b.remove();clearInterval(f);return;}
+
+y+=phase===1?6:9;
+b.style.top=y+"px";
+
+let pr=player.getBoundingClientRect();
+let br=b.getBoundingClientRect();
+
+if(hit(pr,br)){
+hp--;
+updateHP();
+b.remove();
+clearInterval(f);
+
+if(hp<=0) running=false;
+}
+
+if(y>600){b.remove();clearInterval(f);}
+
+},16);
+
+bossHP--;
+
+if(bossHP<=0){
+clearInterval(attack);
+boss.remove();
+
+bossActive=false;
+bossBar.style.display="none";
+
+level++;
+speed+=1;
+
+showLevelPopup();
+
+update();
+}
+
+},700);
+}
+
+/* controls */
+function hold(id,dir){
+let el=document.getElementById(id);
+el.onmousedown=()=>keys[dir]=true;
+el.ontouchstart=()=>keys[dir]=true;
+el.onmouseup=()=>keys[dir]=false;
+el.ontouchend=()=>keys[dir]=false;
+}
+
+hold("left","left");
+hold("right","right");
+
+document.getElementById("start").onclick=start;
+
+update();
+updateHP();
+</script>
